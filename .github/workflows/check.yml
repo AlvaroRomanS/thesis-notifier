@@ -1,0 +1,37 @@
+name: Check for new thesis topics
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"  # every 15 minutes
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Only send a test notification
+        type: boolean
+        default: false
+
+permissions:
+  contents: write  # to save seen.json
+
+concurrency:
+  group: check
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the page
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python3 thesis_notifier.py ${{ inputs.test && '--test' || '' }}
+      - name: Remember seen topics
+        if: always()
+        run: |
+          git add seen.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update seen topics"
+          git push
